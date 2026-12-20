@@ -1,0 +1,99 @@
+# ModSyncinator
+
+Installs a Minecraft server's modpack into the player's own launcher and keeps it
+in sync. Mods come from their official pages; nothing is rehosted.
+
+**Status:** early development. It works with CurseForge and Prism Launcher, but there
+is no installer yet.
+
+## Modules
+
+- `core`: manifest format, downloads, sync engine, multiplayer list
+- `publisher`: builds the manifest from a server's `mods` folder
+- `client`: installs and syncs packs
+
+## Build
+
+Needs JDK 21.
+
+    ./gradlew build installDist
+    ./gradlew :client:appImage
+
+The second command builds the app with its own Java runtime. On Windows it has two
+programs: `ModSyncinator.exe` opens the window, and `ModSyncinatorCli.exe` is for
+the command line.
+
+## Server owners
+
+1. Create `pack.json` and edit it:
+
+       modsyncinator-publisher init
+
+2. Build the manifest:
+
+       modsyncinator-publisher build --mods path/to/mods
+
+3. Host `manifest.json` on any https address, such as GitHub Pages.
+
+Useful options for `build`:
+
+- `--client-mods <folder>`: mods that only players need
+- `--curseforge-instance <folder>`: a CurseForge app instance with the same mods.
+  Use it whenever you can. CurseForge is the main source of mods, and the
+  instance's records supply each mod's CurseForge page and IDs.
+
+The build fails if a jar has no known download. Add an entry for it under
+`overrides` in `pack.json`, keyed by file name (`*` matches anything), with one of:
+
+- `url`: a direct download on GitHub, GitLab or Modrinth
+- `page`: its CurseForge file page
+- `skip`: `true` to leave it out
+
+An override can also correct `side` (`client`, `server`, `both`) or set
+`required` to `false`.
+
+### Pack artwork
+
+To show your own images instead of the drawn landscape, add this to `pack.json`:
+
+    "artwork": {
+      "banner": "art/banner.png",
+      "icon": "art/icon.png"
+    }
+
+- Paths are relative to `pack.json`. Either image can be left out.
+- Use PNG or JPEG files of at most 5 MB, with only letters, digits, `.`, `-` and `_`
+  in their names.
+- The banner is trimmed to fit, so keep the important part in the middle and leave the
+  lower left for the pack's name. About 1920 x 440 works well.
+- The icon should be square, such as 256 x 256.
+
+The publisher copies the images beside the manifest. Publish them together.
+
+## Players
+
+Run `modsyncinator` without a command to open the window. It lists your packs, adds
+new ones from a link, and has one button to sync and play. CurseForge can't be told
+to start a profile, so there the button opens CurseForge and you press Play.
+
+The same steps work from the command line:
+
+    modsyncinator install https://example.com/manifest.json
+    modsyncinator sync path/to/instance/minecraft
+
+If you have both launchers, add `--launcher curseforge` or `--launcher prism`.
+
+For CurseForge, `install` creates a pack in your Downloads folder. Import it in the
+CurseForge app, which downloads the mods, then run `install` again to finish.
+CurseForge can't run `sync` by itself, so run it before you play.
+
+Outside the CurseForge app, mods that are only on CurseForge have to be
+downloaded by hand. Others come from Modrinth automatically. ModSyncinator
+lists their pages and picks the files up from your Downloads folder.
+
+Your own mods are left alone unless the pack forbids them. Anything of yours that
+has to make way is moved to `.modsyncinator/backup` in the game folder.
+
+## License
+
+MIT

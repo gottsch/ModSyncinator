@@ -1,0 +1,11 @@
+apply plugin: 'application'
+
+dependencies {
+    implementation project(':core')
+    implementation 'info.picocli:picocli:4.7.6'
+}
+
+application {
+    applicationName = 'modsyncinator-publisher'
+    mainClass = 'gottsch.modsyncinator.publisher.PublisherMain'
+}

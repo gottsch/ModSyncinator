@@ -1,0 +1,3 @@
+rootProject.name = 'ModSyncinator'
+
+include 'core', 'publisher', 'client'

@@ -1,0 +1,57 @@
+apply plugin: 'application'
+
+def osName = System.getProperty('os.name').toLowerCase()
+def javafxPlatform = osName.contains('win') ? 'win' : osName.contains('mac') ? 'mac' : 'linux'
+if (System.getProperty('os.arch') == 'aarch64' && javafxPlatform != 'win') {
+    javafxPlatform += '-aarch64'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation 'info.picocli:picocli:4.7.6'
+    // Each system has its own JavaFX build, so the app only runs where it was built.
+    ['base', 'graphics', 'controls'].each {
+        implementation("org.openjfx:javafx-$it:21.0.5:$javafxPlatform") { transitive = false }
+    }
+}
+
+application {
+    applicationName = 'modsyncinator'
+    mainClass = 'gottsch.modsyncinator.client.ClientMain'
+}
+
+// Bundles the app with its own trimmed Java runtime, since players may not have Java.
+// jpackage can only build for the system it runs on.
+def javaHome = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
+def appImageDir = layout.buildDirectory.dir('app-image')
+
+tasks.register('appImage', Exec) {
+    description = 'Builds a runnable app folder with a bundled Java runtime.'
+    group = 'distribution'
+    dependsOn 'installDist'
+    def libs = layout.buildDirectory.dir('install/modsyncinator/lib')
+    inputs.dir(libs)
+    outputs.dir(appImageDir)
+    def windows = System.getProperty('os.name').toLowerCase().contains('win')
+    executable = javaHome.get().file('bin/jpackage' + (windows ? '.exe' : '')).asFile.path
+    args '--type', 'app-image',
+            '--name', 'ModSyncinator',
+            '--app-version', '1.0.0',
+            '--input', libs.get().asFile.path,
+            '--main-jar', "client-${project.version}.jar",
+            '--main-class', application.mainClass.get(),
+            // jdk.crypto.ec is needed for https to most sites.
+            '--add-modules', 'java.base,java.net.http,java.desktop,java.logging,jdk.crypto.ec,jdk.unsupported',
+            '--jlink-options', '--strip-debug --no-header-files --no-man-pages',
+            '--dest', appImageDir.get().asFile.path
+    if (windows) {
+        // The main program has no console; this second one is for the command line.
+        args '--add-launcher', "ModSyncinatorCli=${file('cli-launcher.properties')}"
+        inputs.file('cli-launcher.properties')
+    }
+    def target = appImageDir.get().asFile
+    doFirst {
+        // jpackage refuses to overwrite its own earlier output.
+        target.deleteDir()
+    }
+}
