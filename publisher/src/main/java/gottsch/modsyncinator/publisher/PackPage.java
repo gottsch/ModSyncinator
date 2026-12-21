@@ -25,9 +25,12 @@ import java.util.Locale;
 public final class PackPage {
     /** Marks a page the publisher wrote, so it never replaces one the owner made. */
     static final String GENERATOR = "<meta name=\"generator\" content=\"ModSyncinator\">";
-    /** Where players get ModSyncinator, unless pack.json names another place. */
+    /**
+     * Where players get ModSyncinator, unless pack.json names another place: the latest
+     * release's installer itself, which every release carries under this one name.
+     */
     static final String DEFAULT_DOWNLOAD =
-            "https://github.com/gottsch/ModSyncinator/releases/latest";
+            "https://github.com/gottsch/ModSyncinator/releases/latest/download/ModSyncinator-Setup.exe";
 
     private PackPage() {}
 

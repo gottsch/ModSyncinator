@@ -19,7 +19,7 @@ import java.util.function.Predicate;
  * @author Mark Gottschling on 12/19/2026
  */
 public class Http {
-    public static final String USER_AGENT = "ModSyncinator/0.1.0";
+    public static final String USER_AGENT = "ModSyncinator/0.2.0";
     private static final int MAX_REDIRECTS = 5;
     private static final Predicate<String> ANY_HTTPS = url -> DownloadHosts.httpsHost(url) != null;
 

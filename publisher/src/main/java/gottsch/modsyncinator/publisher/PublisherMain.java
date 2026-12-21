@@ -30,7 +30,7 @@ import java.util.concurrent.Callable;
  *
  * @author Mark Gottschling on 12/19/2026
  */
-@Command(name = "modsyncinator-publisher", mixinStandardHelpOptions = true, version = "0.1.0",
+@Command(name = "modsyncinator-publisher", mixinStandardHelpOptions = true, version = "0.2.0",
         description = "Builds the manifest that ModSyncinator clients sync from.",
         subcommands = {PublisherMain.Init.class, PublisherMain.Build.class,
                 PublisherMain.Check.class})

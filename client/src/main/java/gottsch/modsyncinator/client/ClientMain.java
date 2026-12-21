@@ -41,7 +41,7 @@ import java.util.concurrent.Callable;
  *
  * @author Mark Gottschling on 12/19/2026
  */
-@Command(name = "modsyncinator", mixinStandardHelpOptions = true, version = "0.1.0",
+@Command(name = "modsyncinator", mixinStandardHelpOptions = true, version = "0.2.0",
         description = "Installs a server's modpack and keeps it up to date.",
         subcommands = {ClientMain.Install.class, ClientMain.Sync.class})
 public final class ClientMain implements Callable<Integer> {

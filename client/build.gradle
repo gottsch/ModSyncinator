@@ -128,4 +128,13 @@ tasks.register('installer', Exec) {
     doFirst {
         target.deleteDir()
     }
+    // One name for every version, so pack pages and the Discord bot can link straight to
+    // https://github.com/gottsch/ModSyncinator/releases/latest/download/ModSyncinator-Setup.exe
+    // Upload it to each release under this name.
+    doLast {
+        def built = new File(target, "ModSyncinator-${appVersion}.exe")
+        if (!built.renameTo(new File(target, 'ModSyncinator-Setup.exe'))) {
+            throw new GradleException("Couldn't rename ${built} to ModSyncinator-Setup.exe")
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-12-21
 
 ### Added
 
@@ -12,12 +12,17 @@
 - The installer includes the publisher as `modsyncinator-publisher`, and puts the app's
   folder on the user's `PATH` so it runs from any terminal.
 
+### Changed
+
+- The pack page's download button gets the installer directly instead of opening the
+  release page. The installer is now always named `ModSyncinator-Setup.exe`.
+
 ### Fixed
 
 - Clicking a pack link while ModSyncinator is open no longer starts a second window: the
   open window comes forward and shows the pack.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-21
 
 ### Added
 
