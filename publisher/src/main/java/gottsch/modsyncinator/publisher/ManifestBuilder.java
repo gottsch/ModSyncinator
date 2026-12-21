@@ -83,6 +83,29 @@ public final class ManifestBuilder {
         }
         // A jar in both folders counts as a server mod.
         listJars(serverMods, false).forEach(jar -> jars.put(jar.fileName(), jar));
+        return build(jars);
+    }
+
+    /**
+     * Builds from a launcher profile's mods folder, which holds the players' mods. A mod the
+     * profile's records mark for the client alone is client only; the server needs the rest.
+     *
+     * @param clientMods folder of more mods only players need, or null
+     */
+    public Result buildFromProfile(Path profileMods, Path clientMods) throws IOException {
+        Map<String, Jar> jars = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (clientMods != null) {
+            listJars(clientMods, true).forEach(jar -> jars.put(jar.fileName(), jar));
+        }
+        for (Jar jar : listJars(profileMods, false)) {
+            CurseForgeInstance.Entry entry = curseForge.get(jar.sha1());
+            jars.put(jar.fileName(), entry != null && entry.clientOnly()
+                    ? new Jar(jar.file(), jar.sha1(), true) : jar);
+        }
+        return build(jars);
+    }
+
+    private Result build(Map<String, Jar> jars) throws IOException {
 
         Map<String, ModCatalog.Match> matches =
                 catalog.findBySha1(jars.values().stream().map(Jar::sha1).distinct().toList());
@@ -175,7 +198,7 @@ public final class ManifestBuilder {
         List<Source> sources = new ArrayList<>();
         if (override != null && override.page() != null) {
             sources.add(new Source(SourceType.CURSEFORGE, null, override.page(), null, null));
-        } else if (entry != null) {
+        } else if (entry != null && entry.page() != null) {
             sources.add(new Source(SourceType.CURSEFORGE, null, entry.page(),
                     entry.projectId(), entry.fileId()));
         }

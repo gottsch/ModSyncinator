@@ -58,19 +58,44 @@ public final class PublisherMain {
     /**
      * @author Mark Gottschling on 12/19/2026
      */
-    @Command(name = "init", description = "Writes an example pack.json to edit.")
+    @Command(name = "init", description = {"Writes a pack.json to edit.",
+            "Given a profile, it takes the pack's name from it, and leaves the game and loader "
+                    + "for build to read from the profile."})
     static final class Init implements Callable<Integer> {
         @Parameters(arity = "0..1", defaultValue = "pack.json", description = "File to create.")
         private Path file;
+
+        @ArgGroup
+        private Profile profile;
+
+        /**
+         * @author Mark Gottschling on 12/21/2026
+         */
+        static final class Profile {
+            @Option(names = "--curseforge", required = true, paramLabel = "<profile folder>",
+                    description = "A CurseForge app profile with the pack's mods.")
+            private Path curseForge;
+
+            @Option(names = "--prism", required = true, paramLabel = "<instance folder>",
+                    description = "A Prism Launcher instance with the pack's mods.")
+            private Path prism;
+        }
 
         @Override
         public Integer call() throws IOException {
             if (Files.exists(file)) {
                 throw new IOException(file + " already exists");
             }
-            Files.writeString(file, ManifestIO.GSON.toJson(PublisherConfig.example()) + "\n",
+            PublisherConfig config = PublisherConfig.example();
+            if (profile != null) {
+                CurseForgeInstance.Profile read = profile.curseForge != null
+                        ? CurseForgeInstance.readProfile(profile.curseForge)
+                        : PrismInstance.read(profile.prism);
+                config = PublisherConfig.fromProfile(read.name(), config);
+            }
+            Files.writeString(file, ManifestIO.GSON.toJson(config) + "\n",
                     StandardOpenOption.CREATE_NEW);
-            System.out.println("Wrote " + file);
+            System.out.println("Wrote " + file + ". Set the version, servers and overrides in it.");
             return 0;
         }
     }
@@ -84,8 +109,24 @@ public final class PublisherMain {
                 description = "Your pack settings (default: ${DEFAULT-VALUE}).")
         private Path configFile;
 
-        @Option(names = "--mods", required = true, description = "The server's mods folder.")
-        private Path mods;
+        @ArgGroup(multiplicity = "1")
+        private Location location;
+
+        /**
+         * @author Mark Gottschling on 12/21/2026
+         */
+        static final class Location {
+            @Option(names = "--curseforge", required = true, paramLabel = "<profile folder>",
+                    description = "A CurseForge app profile with the pack's mods.")
+            private Path curseForge;
+
+            @Option(names = "--prism", required = true, paramLabel = "<instance folder>",
+                    description = "A Prism Launcher instance with the pack's mods.")
+            private Path prism;
+
+            @Option(names = "--mods", required = true, description = "The server's mods folder.")
+            private Path mods;
+        }
 
         @Option(names = "--client-mods",
                 description = "Folder of extra mods that only players need.")
@@ -102,11 +143,34 @@ public final class PublisherMain {
         @Override
         public Integer call() throws IOException {
             PublisherConfig config = PublisherConfig.read(configFile);
-            Map<String, CurseForgeInstance.Entry> curseForge = curseForgeInstance == null
-                    ? Map.of() : CurseForgeInstance.read(curseForgeInstance);
+            CurseForgeInstance.Profile profile = null;
+            Path profileMods = null;
+            if (location.curseForge != null || location.prism != null) {
+                if (curseForgeInstance != null) {
+                    throw new IOException("--curseforge-instance only goes with --mods");
+                }
+                if (location.curseForge != null) {
+                    profile = CurseForgeInstance.readProfile(location.curseForge);
+                    profileMods = location.curseForge.resolve("mods");
+                } else {
+                    profile = PrismInstance.read(location.prism);
+                    profileMods = PrismInstance.gameDir(location.prism).resolve("mods");
+                }
+                String mismatch = gameMismatch(config, profile);
+                if (mismatch != null) {
+                    System.out.println(mismatch);
+                    System.out.println("Nothing was written.");
+                    return 1;
+                }
+                config = config.withGame(profile.minecraft(), profile.loader());
+            }
+            Map<String, CurseForgeInstance.Entry> curseForge = profile != null ? profile.entries()
+                    : curseForgeInstance == null ? Map.of() : CurseForgeInstance.read(curseForgeInstance);
             ManifestBuilder builder = new ManifestBuilder(config,
                     configFile.toAbsolutePath().getParent(), new ModrinthCatalog(new Http()), curseForge);
-            ManifestBuilder.Result result = builder.build(mods, clientMods);
+            ManifestBuilder.Result result = profile != null
+                    ? builder.buildFromProfile(profileMods, clientMods)
+                    : builder.build(location.mods, clientMods);
 
             List<PackFile> files = result.manifest().files();
             print("Server only, players won't get these", files.stream()
@@ -142,6 +206,24 @@ public final class PublisherMain {
             System.out.println("Wrote " + out + " with " + files.size() + " files.");
             writePage(config, result.manifest(), folder);
             return 0;
+        }
+
+        /** Says how pack.json and the profile disagree on the game, or null if they don't. */
+        static String gameMismatch(PublisherConfig config, CurseForgeInstance.Profile profile) {
+            if (config.minecraft() != null && profile.minecraft() != null
+                    && !config.minecraft().equals(profile.minecraft())) {
+                return "pack.json says Minecraft " + config.minecraft() + ", but the "
+                        + "profile uses " + profile.minecraft() + ". Change one, or leave "
+                        + "\"minecraft\" out of pack.json to use the profile's.";
+            }
+            if (config.loader() != null && profile.loader() != null
+                    && !config.loader().equals(profile.loader())) {
+                return "pack.json says " + config.loader().type() + " " + config.loader().version()
+                        + ", but the profile uses " + profile.loader().type() + " "
+                        + profile.loader().version() + ". Change one, or leave \"loader\" out "
+                        + "of pack.json to use the profile's.";
+            }
+            return null;
         }
 
         /** Writes index.html beside the manifest, unless the owner has a page of their own. */

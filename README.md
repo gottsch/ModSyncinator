@@ -33,11 +33,29 @@ the command line.
 
 1. Create `pack.json` and edit it:
 
-       modsyncinator-publisher init
+       modsyncinator-publisher init --curseforge path/to/profile
 
-2. Build the manifest:
+   or, for a Prism Launcher instance, `init --prism path/to/instance`. It names the pack
+   after the profile; set the version, servers and overrides yourself.
 
-       modsyncinator-publisher build --mods path/to/mods
+2. Build the manifest from the CurseForge app profile you made the pack in:
+
+       modsyncinator-publisher build --curseforge path/to/profile
+
+   or from a Prism Launcher instance:
+
+       modsyncinator-publisher build --prism path/to/instance
+
+   It reads the profile's mods, their CurseForge pages and IDs, the Minecraft and loader
+   versions, and which mods are client only. Nothing is downloaded. Prism only keeps a
+   record of mods installed through its own mod browser; a jar copied in by hand is looked
+   up on Modrinth, and needs an override if it isn't there. Leave
+   `minecraft` and `loader` out of `pack.json` to take them from the profile; if they're
+   there, they have to match it. Mods only the server should run need a `"side": "server"`
+   override.
+
+   To build from a server's mods folder instead, use `--mods path/to/mods`, with
+   `--curseforge-instance` for the CurseForge pages.
 
 3. Host `manifest.json` and `index.html` together on any https address, such as
    GitHub Pages, and send players the page's address.

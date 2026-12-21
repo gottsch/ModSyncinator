@@ -98,6 +98,28 @@ public record PublisherConfig(
                 null, overrides, List.of(), null);
     }
 
+    /**
+     * The example, named after a launcher profile, with no game or loader so that build
+     * takes them from the profile.
+     */
+    static PublisherConfig fromProfile(String profileName, PublisherConfig example) {
+        String name = profileName == null || profileName.isBlank() ? example.name()
+                : profileName.strip();
+        String id = name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        return new PublisherConfig(id.isEmpty() ? example.id() : id, name, example.version(),
+                null, null, example.servers(), example.policy(), null, example.overrides(),
+                example.extraFiles(), null);
+    }
+
+    /** This config with the game version and loader filled in where pack.json leaves them out. */
+    public PublisherConfig withGame(String minecraft, Loader loader) {
+        return new PublisherConfig(id, name, version,
+                this.minecraft != null ? this.minecraft : minecraft,
+                this.loader != null ? this.loader : loader,
+                servers, policy, artwork, overrides, extraFiles, page);
+    }
+
     /** The first override whose pattern matches, or null. */
     Override overrideFor(String fileName) {
         if (overrides == null) {

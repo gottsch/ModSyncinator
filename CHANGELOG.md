@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `build --curseforge <profile>` builds the pack straight from a CurseForge app profile:
+  its mods, CurseForge pages, game and loader versions, and client-only mods.
+- `build --prism <instance>` does the same for a Prism Launcher instance, from the records
+  Prism keeps of mods installed through its mod browser.
+- `init --curseforge` and `init --prism` start `pack.json` named after the profile.
+
 ## [0.1.0] - Unreleased
 
 ### Added

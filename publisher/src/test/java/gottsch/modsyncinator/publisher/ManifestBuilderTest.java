@@ -160,6 +160,60 @@ class ManifestBuilderTest {
     }
 
     @Test
+    void readsACurseForgeProfile() throws IOException {
+        Files.writeString(temp.resolve("minecraftinstance.json"), """
+                {"name": "Pack", "gameVersion": "1.20.1",
+                 "baseModLoader": {"name": "forge-47.4.32", "minecraftVersion": "1.20.1"},
+                 "installedAddons": [{"addonID": 7, "name": "A", "webSiteURL": "https://www.curseforge.com/a",
+                  "installedFile": {"id": 42, "gameVersion": ["1.20.1", "Forge", "Client"],
+                    "hashes": [{"type": 1, "value": "abc"}]}}]}""");
+        CurseForgeInstance.Profile profile = CurseForgeInstance.readProfile(temp);
+        assertEquals("Pack", profile.name());
+        assertEquals("1.20.1", profile.minecraft());
+        assertEquals(new Loader("forge", "47.4.32"), profile.loader());
+        assertTrue(profile.entries().get("abc").clientOnly());
+    }
+
+    @Test
+    void namesLoadersTheWayTheManifestDoes() {
+        assertEquals(new Loader("neoforge", "21.1.197"), CurseForgeInstance.loader(
+                new CurseForgeInstance.BaseModLoader("neoforge-21.1.197", "1.21.1"), "1.21.1"));
+        assertEquals(new Loader("fabric", "0.16.10"), CurseForgeInstance.loader(
+                new CurseForgeInstance.BaseModLoader("fabric-0.16.10-1.21.1", null), "1.21.1"));
+        assertNull(CurseForgeInstance.loader(null, "1.21.1"));
+    }
+
+    @Test
+    void aProfileModTaggedForTheClientIsClientOnly() throws IOException {
+        String clientHash = jar(server, "client.jar");
+        String bothHash = jar(server, "both.jar");
+        Result result = new ManifestBuilder(config(Map.of(), List.of()), temp, catalog, Map.of(
+                clientHash, new CurseForgeInstance.Entry("C", PAGE, "1", "2", true),
+                bothHash, new CurseForgeInstance.Entry("B", PAGE, "3", "4", false)))
+                .buildFromProfile(server, null);
+        assertTrue(result.isUsable(), result.toString());
+        assertEquals(Side.CLIENT, file(result, "client.jar").side());
+        assertEquals(Side.BOTH, file(result, "both.jar").side());
+    }
+
+    @Test
+    void packJsonAndTheProfileHaveToAgreeOnTheGame() {
+        CurseForgeInstance.Profile profile = new CurseForgeInstance.Profile("P", "1.20.1",
+                new Loader("forge", "47.4.32"), Map.of());
+        PublisherConfig noGame = new PublisherConfig("p", "P", "1", null, null, List.of(), null,
+                null, null, null, null);
+        assertNull(PublisherMain.Build.gameMismatch(noGame, profile));
+        PublisherConfig filled = noGame.withGame(profile.minecraft(), profile.loader());
+        assertEquals("1.20.1", filled.minecraft());
+        assertEquals(new Loader("forge", "47.4.32"), filled.loader());
+        // config() says Forge 47.4.10.
+        assertTrue(PublisherMain.Build.gameMismatch(config(Map.of(), List.of()), profile)
+                .contains("47.4.10"));
+        assertTrue(PublisherMain.Build.gameMismatch(new PublisherConfig("p", "P", "1", "1.21.1",
+                null, List.of(), null, null, null, null, null), profile).contains("1.21.1"));
+    }
+
+    @Test
     void extraFilesAreSeededByDefault() throws IOException {
         Files.writeString(temp.resolve("x.toml"), "x");
         Result result = new ManifestBuilder(config(Map.of(), List.of(new PublisherConfig.ExtraFile(
