@@ -1,11 +1,16 @@
 package gottsch.modsyncinator.publisher;
 
 import gottsch.modsyncinator.core.manifest.ManifestIO;
+import gottsch.modsyncinator.core.manifest.PackManifest;
 import gottsch.modsyncinator.core.manifest.PackManifest.PackFile;
 import gottsch.modsyncinator.core.manifest.PackManifest.Side;
 import gottsch.modsyncinator.core.manifest.PackManifest.SourceType;
+import gottsch.modsyncinator.core.net.FileManifestSource;
 import gottsch.modsyncinator.core.net.Http;
+import gottsch.modsyncinator.core.net.HttpsManifestSource;
+import gottsch.modsyncinator.core.net.ManifestSource;
 import picocli.CommandLine;
+import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -27,7 +32,8 @@ import java.util.concurrent.Callable;
  */
 @Command(name = "modsyncinator-publisher", mixinStandardHelpOptions = true, version = "0.1.0",
         description = "Builds the manifest that ModSyncinator clients sync from.",
-        subcommands = {PublisherMain.Init.class, PublisherMain.Build.class})
+        subcommands = {PublisherMain.Init.class, PublisherMain.Build.class,
+                PublisherMain.Check.class})
 public final class PublisherMain {
 
     public static void main(String[] args) {
@@ -137,12 +143,88 @@ public final class PublisherMain {
             return 0;
         }
 
-        private static void print(String heading, List<String> lines) {
-            if (!lines.isEmpty()) {
-                System.out.println(heading + " (" + lines.size() + "):");
-                lines.forEach(line -> System.out.println("  - " + line));
-                System.out.println();
+    }
+
+    /**
+     * @author Mark Gottschling on 12/19/2026
+     */
+    @Command(name = "check", description = {"Compares the pack with the mods on your server.",
+            "It only reads from the server. Exits with 3 if they differ."})
+    static final class Check implements Callable<Integer> {
+        private static final int DIFFERENT = 3;
+
+        @Option(names = "--manifest", defaultValue = "manifest.json",
+                description = "Manifest file or https address (default: ${DEFAULT-VALUE}).")
+        private String manifest;
+
+        @ArgGroup(multiplicity = "1")
+        private Location location;
+
+        @Option(names = "--remote-mods", defaultValue = "mods",
+                description = "The mods folder on the SFTP server (default: ${DEFAULT-VALUE}).")
+        private String remoteMods;
+
+        @Option(names = "--full",
+                description = "Read every jar to compare its contents. Slower over SFTP.")
+        private boolean full;
+
+        /**
+         * @author Mark Gottschling on 12/19/2026
+         */
+        static final class Location {
+            @Option(names = "--sftp", required = true, paramLabel = "<user@host:port>",
+                    description = "Your server's SFTP login, without the password.")
+            private String sftp;
+
+            @Option(names = "--mods", required = true,
+                    description = "A copy of the server's mods folder.")
+            private Path mods;
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            ManifestSource source = manifest.startsWith("https://")
+                    ? new HttpsManifestSource(manifest, new Http())
+                    : new FileManifestSource(Path.of(manifest));
+            PackManifest pack = source.read();
+            ServerCheck result = location.mods != null
+                    ? ServerCheck.compare(pack, new ServerMods.Folder(location.mods), full)
+                    : compareOverSftp(pack);
+
+            System.out.println(pack.name() + " " + pack.version() + ": " + result.matching()
+                    + " mods match the server.");
+            System.out.println();
+            print("In the pack, but not on the server", result.missing());
+            print("On the server, but players won't get them", result.extra());
+            print("Same name, but a different file", result.different());
+            print("Client only, but on the server", result.clientOnly());
+            System.out.println(result.isMatch() ? "The pack matches the server."
+                    : "The pack doesn't match the server.");
+            return result.isMatch() ? 0 : DIFFERENT;
+        }
+
+        private ServerCheck compareOverSftp(PackManifest pack) throws IOException {
+            SftpAddress address;
+            try {
+                address = SftpAddress.parse(location.sftp);
+            } catch (IllegalArgumentException e) {
+                throw new IOException(e.getMessage(), e);
             }
+            Path knownHosts =
+                    Path.of(System.getProperty("user.home"), ".modsyncinator", "known_hosts");
+            try (SftpMods mods =
+                         SftpMods.open(address, remoteMods, knownHosts, new ConsolePrompt())) {
+                System.out.println("Connected. Reading the mods...");
+                return ServerCheck.compare(pack, mods, full);
+            }
+        }
+    }
+
+    private static void print(String heading, List<String> lines) {
+        if (!lines.isEmpty()) {
+            System.out.println(heading + " (" + lines.size() + "):");
+            lines.forEach(line -> System.out.println("  - " + line));
+            System.out.println();
         }
     }
 }

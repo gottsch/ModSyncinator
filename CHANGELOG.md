@@ -12,5 +12,7 @@
 - Window for players: installed packs, adding a pack, Sync and play, and help with
   manual downloads.
 - Pack artwork: an optional banner and icon, shown in the window.
+- Server check that compares the pack with the mods on a server, over SFTP or from a
+  folder, without changing anything.
 - Adding the pack's servers to the multiplayer list.
 - `gradlew :client:appImage`, which bundles the client with its own Java runtime.

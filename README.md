@@ -49,8 +49,29 @@ The build fails if a jar has no known download. Add an entry for it under
 - `page`: its CurseForge file page
 - `skip`: `true` to leave it out
 
-An override can also correct `side` (`client`, `server`, `both`) or set
+A mod in the server's folder counts as needed by both sides, unless Modrinth lists it
+as server only. An override can also correct `side` (`client`, `server`, `both`) or set
 `required` to `false`.
+
+### Server check
+
+Players join the server with the pack's mods, so the two have to match. Compare them
+whenever either one changes:
+
+    modsyncinator-publisher check --sftp user@host:port
+
+It lists mods that are missing, extra or different on the server. It only reads from
+the server. It asks for your password every time and never saves it.
+
+- The first time, it shows the server's fingerprint and asks if you trust it. Trusted
+  servers are kept in `.modsyncinator/known_hosts` in your user folder.
+- `--manifest <file or https address>`: the pack to compare, `manifest.json` by default
+- `--remote-mods <folder>`: where the mods are on the server, `mods` by default
+- `--full`: compare the contents of every jar, not only its name and size. It
+  downloads them all to do that, without keeping them.
+- `--mods <folder>`: compare a folder on this computer instead of using SFTP
+
+It exits with 0 if they match and 3 if they don't.
 
 ### Pack artwork
 

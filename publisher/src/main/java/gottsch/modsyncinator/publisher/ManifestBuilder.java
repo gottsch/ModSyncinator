@@ -196,7 +196,9 @@ public final class ManifestBuilder {
         if (jar.clientOnly()) {
             return Side.CLIENT;
         }
-        return match != null && match.side() != null ? match.side() : Side.BOTH;
+        // Modrinth calls some libraries client only that other server mods need, so a mod the
+        // server already has is only client only if the owner says so.
+        return match != null && match.side() == Side.SERVER ? Side.SERVER : Side.BOTH;
     }
 
     private void addExtraFiles(List<PackFile> files) throws IOException {

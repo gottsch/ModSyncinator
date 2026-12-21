@@ -25,18 +25,26 @@ public final class FileHashes {
         return hash(file, "SHA-512");
     }
 
+    public static String sha512(InputStream in) throws IOException {
+        return hash(in, "SHA-512");
+    }
+
     private static String hash(Path file, String algorithm) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            return hash(in, algorithm);
+        }
+    }
+
+    private static String hash(InputStream in, String algorithm) throws IOException {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance(algorithm);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-        try (InputStream in = Files.newInputStream(file)) {
-            byte[] buffer = new byte[64 * 1024];
-            for (int n; (n = in.read(buffer)) != -1; ) {
-                digest.update(buffer, 0, n);
-            }
+        byte[] buffer = new byte[64 * 1024];
+        for (int n; (n = in.read(buffer)) != -1; ) {
+            digest.update(buffer, 0, n);
         }
         return HexFormat.of().formatHex(digest.digest());
     }

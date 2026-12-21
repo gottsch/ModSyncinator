@@ -136,7 +136,8 @@ class ManifestBuilderTest {
         assertEquals("CurseForge name", file.name());
         assertEquals("12", file.sources().get(0).projectId());
         assertEquals("34", file.sources().get(0).versionId());
-        assertEquals(Side.CLIENT, file.side());
+        // The owner has it on the server, whatever Modrinth calls it.
+        assertEquals(Side.BOTH, file.side());
     }
 
     @Test
