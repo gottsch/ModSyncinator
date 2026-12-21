@@ -19,6 +19,9 @@
   its mods and an "Open in ModSyncinator" button. It never replaces a page the owner made.
 - Pack links (`modsyncinator://add?pack=...`), accepted in the window, by `install` and at
   startup. ModSyncinator still asks before it installs anything.
+- Edit and Delete on a pack's page. Edit changes the pack link, once the new link is
+  checked to be the same pack. Delete takes the pack off ModSyncinator's list and keeps
+  the launcher's profile and mods; for Prism it also removes the sync step before launch.
 - `gradlew :client:appImage`, which bundles the client with its own Java runtime.
 
 ### Fixed

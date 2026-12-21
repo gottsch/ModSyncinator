@@ -22,6 +22,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -45,6 +46,8 @@ final class PackView implements View {
     private final Label title = Ui.label("", "pack-title");
     private final Label versions = Ui.label("", "pack-versions");
     private final Button main = Ui.button("", "primary", () -> {});
+    private final Button edit = Ui.button("Edit", "secondary", this::askForLink);
+    private final Button delete = Ui.button("Delete", "secondary", this::askToForget);
     private final Label status = Ui.wrapped("");
     private final ProgressBar progress = new ProgressBar(0);
     private final VBox details = new VBox();
@@ -73,7 +76,9 @@ final class PackView implements View {
         VBox state = new VBox(status, progress);
         state.getStyleClass().add("state");
         HBox.setHgrow(state, Priority.ALWAYS);
-        HBox actions = new HBox(main, state);
+        edit.setAccessibleText("Edit the pack link");
+        delete.setAccessibleText("Delete the pack from ModSyncinator");
+        HBox actions = new HBox(main, state, edit, delete);
         actions.getStyleClass().addAll("actions", "pack-actions");
 
         details.getStyleClass().add("details");
@@ -101,12 +106,87 @@ final class PackView implements View {
     private void busy(String text) {
         main.setText(text);
         main.setDisable(true);
+        edit.setDisable(true);
+        delete.setDisable(true);
     }
 
     private void offer(String text, Runnable action) {
         main.setText(text);
         main.setOnAction(event -> action.run());
         main.setDisable(false);
+        edit.setDisable(false);
+        delete.setDisable(false);
+    }
+
+    /** Lets the player point the pack at a new link, such as after the server moves it. */
+    private void askForLink() {
+        stopPolling();
+        TextField link = new TextField(pack.address());
+        link.setAccessibleText("Pack link");
+        HBox.setHgrow(link, Priority.ALWAYS);
+        Label problem = Ui.wrapped("", "problem");
+        Button save = Ui.button("Save", "secondary", () -> {});
+        Runnable change = () -> {
+            problem.setText("");
+            save.setDisable(true);
+            save.setText("Checking…");
+            window.background().run(() -> window.service().changeLink(pack, link.getText()),
+                    changed -> {
+                        if (!closed) {
+                            window.refresh(changed, false);
+                        }
+                    }, message -> {
+                        save.setDisable(false);
+                        save.setText("Save");
+                        problem.setText(message);
+                    });
+        };
+        save.setOnAction(event -> change.run());
+        link.setOnAction(event -> change.run());
+        HBox line = new HBox(link, save, Ui.button("Cancel", "secondary", this::checkAgain));
+        line.getStyleClass().add("actions");
+        VBox card = new VBox(Ui.label("Pack link", "section"),
+                Ui.wrapped("Paste the new link from your server. It has to be the same pack.",
+                        "muted"), line, problem);
+        card.getStyleClass().add("notice");
+        details.getChildren().setAll(card);
+        link.requestFocus();
+        link.selectAll();
+    }
+
+    /** Takes the pack off the list. The launcher's profile and its mods stay. */
+    private void askToForget() {
+        stopPolling();
+        String name = window.nameOf(pack);
+        String launcher = pack.launcher().label();
+        Label problem = Ui.wrapped("", "problem");
+        Button confirm = Ui.button("Delete from ModSyncinator", "secondary", () -> {});
+        confirm.setOnAction(event -> {
+            confirm.setDisable(true);
+            window.background().run(() -> {
+                window.service().forget(pack);
+                return true;
+            }, done -> window.refresh(null, false), message -> {
+                confirm.setDisable(false);
+                problem.setText(message);
+            });
+        });
+        HBox line = new HBox(confirm, Ui.button("Cancel", "secondary", this::checkAgain));
+        line.getStyleClass().add("actions");
+        VBox card = new VBox(Ui.label("Delete " + name + " from ModSyncinator?", "section"),
+                Ui.wrapped("ModSyncinator will stop listing and updating it. Your " + launcher
+                        + " profile and its mods stay, and you can still play it from "
+                        + launcher + ".", "muted"),
+                Ui.wrapped("To get updates again later, add the pack with its link.", "muted"),
+                line, problem);
+        card.getStyleClass().add("notice");
+        details.getChildren().setAll(card);
+    }
+
+    private void checkAgain() {
+        manifest = null;
+        details.getChildren().clear();
+        check();
     }
 
     private void say(String text) {
@@ -150,11 +230,7 @@ final class PackView implements View {
             stopPolling();
             offer("Play anyway", this::play);
             sayProblem("Couldn't check for updates, so your mods may be out of date. " + problem);
-            details.getChildren().setAll(Ui.button("Check again", "secondary", () -> {
-                manifest = null;
-                details.getChildren().clear();
-                check();
-            }));
+            details.getChildren().setAll(Ui.button("Check again", "secondary", this::checkAgain));
         });
     }
 

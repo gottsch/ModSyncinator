@@ -3,6 +3,7 @@ package gottsch.modsyncinator.client.app;
 import gottsch.modsyncinator.client.launcher.CurseForgeAdapter;
 import gottsch.modsyncinator.client.launcher.LauncherType;
 import gottsch.modsyncinator.client.launcher.PackInstance;
+import gottsch.modsyncinator.client.launcher.PackRecords;
 import gottsch.modsyncinator.client.launcher.PrismAdapter;
 import gottsch.modsyncinator.core.manifest.PackManifest;
 import gottsch.modsyncinator.core.manifest.PackManifest.PackFile;
@@ -11,6 +12,7 @@ import gottsch.modsyncinator.core.net.FileManifestSource;
 import gottsch.modsyncinator.core.net.Http;
 import gottsch.modsyncinator.core.net.HttpsManifestSource;
 import gottsch.modsyncinator.core.net.ManifestSource;
+import gottsch.modsyncinator.core.net.PackLink;
 import gottsch.modsyncinator.core.sync.ArtworkCache;
 import gottsch.modsyncinator.core.sync.InstanceState;
 import gottsch.modsyncinator.core.sync.SourceFetcher;
@@ -179,6 +181,33 @@ public final class PackService {
 
     public static Path curseForgePack(PackManifest manifest, Path folder) {
         return folder.resolve(manifest.id() + "-curseforge.zip").toAbsolutePath();
+    }
+
+    /**
+     * Points an installed pack at a new link, once the link is checked to be the same pack.
+     *
+     * @return the pack as it is now
+     */
+    public PackInstance changeLink(PackInstance pack, String link) throws IOException {
+        String address;
+        try {
+            address = PackLink.address(link);
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+        ManifestSource source = source(address);
+        PackManifest manifest = source.read();
+        if (pack.packId() != null && !pack.packId().equals(manifest.id())) {
+            throw new IOException("That link is for a different pack, " + manifest.name()
+                    + ". To play it as well, add it as a new pack.");
+        }
+        return source.address().equals(pack.address()) ? pack
+                : PackRecords.relink(pack, source.address());
+    }
+
+    /** Takes the pack off ModSyncinator's list. The launcher's profile is kept. */
+    public void forget(PackInstance pack) throws IOException {
+        PackRecords.forget(pack);
     }
 
     /** @return false if the launcher's program wasn't found, so the player has to open it */

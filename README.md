@@ -133,6 +133,10 @@ Outside the CurseForge app, mods that are only on CurseForge have to be
 downloaded by hand. Others come from Modrinth automatically. ModSyncinator
 lists their pages and picks the files up from your Downloads folder.
 
+On a pack's page, **Edit** changes its link, for example when the server moves the pack.
+The new link has to be for the same pack. **Delete** takes the pack off ModSyncinator's
+list. Its profile and mods stay in the launcher, and it still plays there without updates.
+
 Your own mods are left alone unless the pack forbids them. Anything of yours that
 has to make way is moved to `.modsyncinator/backup` in the game folder.
 
