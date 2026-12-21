@@ -18,6 +18,12 @@ Needs JDK 21.
 
     ./gradlew build installDist
     ./gradlew :client:appImage
+    ./gradlew :client:installer
+
+`installer` builds `client/build/installer/ModSyncinator-<version>.exe` on Windows. It
+needs the [WiX Toolset 3](https://wixtoolset.org). The installer is per user, so it
+doesn't ask for admin rights, and it registers `modsyncinator://` pack links. The icon is
+drawn by `client/packaging/make-icon.py`.
 
 The second command builds the app with its own Java runtime. On Windows it has two
 programs: `ModSyncinator.exe` opens the window, and `ModSyncinatorCli.exe` is for

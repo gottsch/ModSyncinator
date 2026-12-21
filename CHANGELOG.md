@@ -23,6 +23,9 @@
   checked to be the same pack. Delete takes the pack off ModSyncinator's list and keeps
   the launcher's profile and mods; for Prism it also removes the sync step before launch.
 - `gradlew :client:appImage`, which bundles the client with its own Java runtime.
+- Windows installer (`gradlew :client:installer`): per user with no admin prompt, a Start
+  menu entry, and pack links that open ModSyncinator. Uninstalling removes the links.
+- ModSyncinator's own icon for its programs, window, taskbar and installer.
 
 ### Fixed
 

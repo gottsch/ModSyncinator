@@ -86,6 +86,12 @@ public final class ClientMain implements Callable<Integer> {
             new ClientMain().openWindow(args[0]);
             System.exit(OK);
         }
+        // Windows starts us with the clicked link first. A link that broke out of its quotes
+        // could add words of its own, so those are never read as a command.
+        if (args.length > 1 && PackLink.isPackLink(args[0])) {
+            System.err.println("Error: A pack link has to be given on its own.");
+            System.exit(FAILED);
+        }
         System.exit(commandLine().execute(args));
     }
 

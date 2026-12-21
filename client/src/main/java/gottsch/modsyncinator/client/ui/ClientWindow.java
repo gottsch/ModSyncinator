@@ -5,7 +5,6 @@ import gottsch.modsyncinator.client.launcher.PackInstance;
 import javafx.application.Application;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
@@ -22,6 +21,8 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * The main window: the player's packs on the left, and the current page beside them.
@@ -86,7 +87,7 @@ public final class ClientWindow extends Application {
         frame.watchEdges(scene);
         stage.initStyle(StageStyle.TRANSPARENT);
         stage.setTitle("ModSyncinator");
-        stage.getIcons().add(appIcon());
+        stage.getIcons().addAll(appIcons());
         stage.setMinWidth(800);
         stage.setMinHeight(540);
         stage.setScene(scene);
@@ -113,18 +114,13 @@ public final class ClientWindow extends Application {
         background.finish();
     }
 
-    private static Image appIcon() {
-        Node arrow = Ui.icon(Ui.PLAY);
-        arrow.setStyle("-fx-fill: #04342c;");
-        arrow.setScaleX(2);
-        arrow.setScaleY(2);
-        StackPane icon = new StackPane(arrow);
-        icon.setStyle("-fx-background-color: #5dcaa5; -fx-background-radius: 14;"
-                + "-fx-min-width: 64; -fx-min-height: 64;");
-        new Scene(icon, Color.TRANSPARENT);
-        SnapshotParameters clear = new SnapshotParameters();
-        clear.setFill(Color.TRANSPARENT);
-        return icon.snapshot(clear, null);
+    /** Several sizes, so Windows can pick a sharp one for the title bar and the taskbar. */
+    private static List<Image> appIcons() {
+        return Stream.of(16, 32, 48, 64, 128, 256)
+                .map(size -> ClientWindow.class.getResource("icon-" + size + ".png"))
+                .filter(Objects::nonNull)
+                .map(url -> new Image(url.toExternalForm()))
+                .toList();
     }
 
     PackService service() {

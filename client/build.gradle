@@ -24,19 +24,28 @@ application {
 // jpackage can only build for the system it runs on.
 def javaHome = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
 def appImageDir = layout.buildDirectory.dir('app-image')
+def windows = System.getProperty('os.name').toLowerCase().contains('win')
+def jpackage = javaHome.map { it.file('bin/jpackage' + (windows ? '.exe' : '')).asFile.path }
+// Drawn by packaging/make-icon.py.
+def icon = file('packaging/ModSyncinator.ico')
+def appVersion = project.version.toString()
 
 tasks.register('appImage', Exec) {
     description = 'Builds a runnable app folder with a bundled Java runtime.'
     group = 'distribution'
     dependsOn 'installDist'
     def libs = layout.buildDirectory.dir('install/modsyncinator/lib')
+    def cliProperties = layout.buildDirectory.file('jpackage/cli-launcher.properties').get().asFile
     inputs.dir(libs)
+    inputs.file(icon)
     outputs.dir(appImageDir)
-    def windows = System.getProperty('os.name').toLowerCase().contains('win')
-    executable = javaHome.get().file('bin/jpackage' + (windows ? '.exe' : '')).asFile.path
+    executable = jpackage.get()
     args '--type', 'app-image',
             '--name', 'ModSyncinator',
-            '--app-version', '1.0.0',
+            '--app-version', appVersion,
+            '--vendor', 'gottsch',
+            // Windows shows this as the program's name, as in a browser's "Open ...?" question.
+            '--description', 'ModSyncinator',
             '--input', libs.get().asFile.path,
             '--main-jar', "client-${project.version}.jar",
             '--main-class', application.mainClass.get(),
@@ -45,13 +54,59 @@ tasks.register('appImage', Exec) {
             '--jlink-options', '--strip-debug --no-header-files --no-man-pages',
             '--dest', appImageDir.get().asFile.path
     if (windows) {
+        args '--icon', icon.path
         // The main program has no console; this second one is for the command line.
-        args '--add-launcher', "ModSyncinatorCli=${file('cli-launcher.properties')}"
+        args '--add-launcher', "ModSyncinatorCli=${cliProperties.path}"
         inputs.file('cli-launcher.properties')
     }
     def target = appImageDir.get().asFile
+    def cliTemplate = file('cli-launcher.properties')
     doFirst {
         // jpackage refuses to overwrite its own earlier output.
+        target.deleteDir()
+        // The second program gets the same icon; the path can't be written in the file itself.
+        cliProperties.parentFile.mkdirs()
+        cliProperties.text = cliTemplate.text.trim() + '\nicon=' +
+                icon.path.replace('\\', '/') + '\n'
+    }
+}
+
+// The Windows installer: per user, so no admin prompt, and it registers pack links.
+// Needs the WiX Toolset 3 (https://wixtoolset.org), which jpackage calls.
+tasks.register('installer', Exec) {
+    description = 'Builds the Windows installer from the app folder.'
+    group = 'distribution'
+    dependsOn 'appImage'
+    onlyIf('jpackage builds Windows installers only on Windows') { windows }
+    def wixDir = providers.environmentVariable('WIX')
+            .orElse('C:/Program Files (x86)/WiX Toolset v3.14/')
+    def resources = file('packaging/wix')
+    def installerDir = layout.buildDirectory.dir('installer')
+    inputs.dir(appImageDir)
+    inputs.dir(resources)
+    inputs.file(icon)
+    outputs.dir(installerDir)
+    executable = jpackage.get()
+    environment 'PATH', new File(wixDir.get(), 'bin').path + File.pathSeparator +
+            providers.environmentVariable('PATH').getOrElse('')
+    args '--type', 'exe',
+            '--app-image', appImageDir.get().file('ModSyncinator').asFile.path,
+            '--name', 'ModSyncinator',
+            '--app-version', appVersion,
+            '--vendor', 'gottsch',
+            // Windows shows this as the program's name, as in a browser's "Open ...?" question.
+            '--description', 'ModSyncinator',
+            '--icon', icon.path,
+            '--resource-dir', resources.path,
+            '--win-per-user-install',
+            '--win-menu',
+            '--win-menu-group', 'ModSyncinator',
+            '--win-shortcut-prompt',
+            // Never change it: Windows uses it to install new versions over old ones.
+            '--win-upgrade-uuid', '7a5a38b3-94c7-435c-9ead-c58c7e5b101e',
+            '--dest', installerDir.get().asFile.path
+    def target = installerDir.get().asFile
+    doFirst {
         target.deleteDir()
     }
 }
