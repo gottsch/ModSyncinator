@@ -3,8 +3,8 @@
 Installs a Minecraft server's modpack into the player's own launcher and keeps it
 in sync. Mods come from their official pages; nothing is rehosted.
 
-**Status:** early development. It works with CurseForge and Prism Launcher, but there
-is no installer yet.
+**Status:** early development. It works with CurseForge and Prism Launcher, and has a
+Windows installer.
 
 ## Modules
 
@@ -22,14 +22,18 @@ Needs JDK 21.
 
 `installer` builds `client/build/installer/ModSyncinator-<version>.exe` on Windows. It
 needs the [WiX Toolset 3](https://wixtoolset.org). The installer is per user, so it
-doesn't ask for admin rights, and it registers `modsyncinator://` pack links. The icon is
-drawn by `client/packaging/make-icon.py`.
+doesn't ask for admin rights. It registers `modsyncinator://` pack links and puts the
+install folder on the user's `PATH`; uninstalling removes both. The icon is drawn by
+`client/packaging/make-icon.py`.
 
-The second command builds the app with its own Java runtime. On Windows it has two
-programs: `ModSyncinator.exe` opens the window, and `ModSyncinatorCli.exe` is for
-the command line.
+The second command builds the app with its own Java runtime. On Windows it has three
+programs: `ModSyncinator.exe` opens the window, `ModSyncinatorCli.exe` is the player's
+command line, and `modsyncinator-publisher.exe` is the publisher.
 
 ## Server owners
+
+The publisher comes with the app. After installing ModSyncinator, open a new terminal
+so it picks up the new `PATH`, and run `modsyncinator-publisher`.
 
 1. Create `pack.json` and edit it:
 

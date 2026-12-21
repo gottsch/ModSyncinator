@@ -1,8 +1,10 @@
 package gottsch.modsyncinator.client.ui;
 
 import gottsch.modsyncinator.client.app.PackService;
+import gottsch.modsyncinator.client.app.SingleInstance;
 import gottsch.modsyncinator.client.launcher.PackInstance;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -17,6 +19,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -33,10 +36,14 @@ public final class ClientWindow extends Application {
     /** JavaFX creates the window itself, so this is the only way to hand it something. */
     private static PackService startWith;
     private static String startLink;
+    private static SingleInstance startSingle;
 
     private final PackService service = startWith;
     /** A pack link to show when the window opens, or null. */
     private String packLink = startLink;
+    /** This copy's hold on the window, or null if it couldn't get one. */
+    private final SingleInstance single = startSingle;
+    private Stage stage;
     private final Background background = new Background("pack-work", false);
     /** Separate, so a slow image can't hold up a sync. */
     private final Background artwork = new Background("artwork", true);
@@ -59,13 +66,26 @@ public final class ClientWindow extends Application {
      * @param packLink a pack link to open the window on, or null
      */
     public static void open(PackService service, String packLink) {
+        open(service, packLink, null);
+    }
+
+    /**
+     * Shows the window and returns once it is closed and its work is done.
+     *
+     * @param packLink a pack link to open the window on, or null
+     * @param single this copy's hold on the window, so later copies can hand it their links;
+     *               or null
+     */
+    public static void open(PackService service, String packLink, SingleInstance single) {
         startWith = service;
         startLink = packLink;
+        startSingle = single;
         launch(ClientWindow.class);
     }
 
     @Override
     public void start(Stage stage) {
+        this.stage = stage;
         ScrollPane scroll = new ScrollPane(packList);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -95,8 +115,7 @@ public final class ClientWindow extends Application {
         if (packLink != null) {
             String link = packLink;
             packLink = null;
-            selected = null;
-            show(new AddPackView(this, link));
+            showAddPack(link);
             background.run(service::installed, found -> {
                 packs = found;
                 listPacks();
@@ -104,10 +123,40 @@ public final class ClientWindow extends Application {
         } else {
             refresh(null, false);
         }
+        if (single != null) {
+            single.listen(link -> Platform.runLater(() -> receive(link)));
+        }
+    }
+
+    /**
+     * A link from a later copy of the app, as when the player clicks a second pack link.
+     *
+     * @param link the pack link, or null if that copy only wanted the window shown
+     */
+    private void receive(String link) {
+        stage.setIconified(false);
+        stage.show();
+        // Windows won't let a program in the background take the front on its own; being on
+        // top for a moment gets the window seen.
+        stage.setAlwaysOnTop(true);
+        stage.setAlwaysOnTop(false);
+        stage.toFront();
+        stage.requestFocus();
+        if (link != null) {
+            showAddPack(link);
+        }
     }
 
     @Override
     public void stop() {
+        // Let a copy started from here on open its own window, even while work finishes below.
+        if (single != null) {
+            try {
+                single.close();
+            } catch (IOException e) {
+                System.err.println("Couldn't let go of the window: " + e.getMessage());
+            }
+        }
         if (view != null) {
             view.close();
         }
@@ -174,6 +223,11 @@ public final class ClientWindow extends Application {
     private void showAddPack() {
         selected = null;
         show(new AddPackView(this));
+    }
+
+    private void showAddPack(String link) {
+        selected = null;
+        show(new AddPackView(this, link));
     }
 
     private void show(View next) {

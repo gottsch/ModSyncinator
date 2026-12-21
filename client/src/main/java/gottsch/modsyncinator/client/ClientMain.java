@@ -2,6 +2,7 @@ package gottsch.modsyncinator.client;
 
 import gottsch.modsyncinator.client.app.AppCommand;
 import gottsch.modsyncinator.client.app.PackService;
+import gottsch.modsyncinator.client.app.SingleInstance;
 import gottsch.modsyncinator.client.launcher.CurseForgeAdapter;
 import gottsch.modsyncinator.client.launcher.LauncherAdapter;
 import gottsch.modsyncinator.client.launcher.PrismAdapter;
@@ -71,10 +72,26 @@ public final class ClientMain implements Callable<Integer> {
         return OK;
     }
 
-    /** @param packLink a pack link to show first, or null */
+    /**
+     * Opens the window, or hands the link to a copy of the app whose window is already open,
+     * so clicking a second pack link doesn't start a second window.
+     *
+     * @param packLink a pack link to show first, or null
+     */
     private void openWindow(String packLink) {
+        Path dir = SingleInstance.defaultDir();
+        SingleInstance single = null;
+        try {
+            single = SingleInstance.claim(dir);
+            if (single == null && SingleInstance.handOver(dir, packLink)) {
+                return;
+            }
+        } catch (IOException e) {
+            // Without the lock, a second window is the worst that can happen.
+            System.err.println("Couldn't check for another open window: " + e.getMessage());
+        }
         ClientWindow.open(new PackService(new CurseForgeAdapter(curseForgeDir),
-                new PrismAdapter(prismDir), downloads), packLink);
+                new PrismAdapter(prismDir), downloads), packLink, single);
     }
 
     /**

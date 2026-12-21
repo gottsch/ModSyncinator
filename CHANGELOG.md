@@ -9,6 +9,13 @@
 - `build --prism <instance>` does the same for a Prism Launcher instance, from the records
   Prism keeps of mods installed through its mod browser.
 - `init --curseforge` and `init --prism` start `pack.json` named after the profile.
+- The installer includes the publisher as `modsyncinator-publisher`, and puts the app's
+  folder on the user's `PATH` so it runs from any terminal.
+
+### Fixed
+
+- Clicking a pack link while ModSyncinator is open no longer starts a second window: the
+  open window comes forward and shows the pack.
 
 ## [0.1.0] - Unreleased
 

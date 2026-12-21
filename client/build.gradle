@@ -30,14 +30,27 @@ def jpackage = javaHome.map { it.file('bin/jpackage' + (windows ? '.exe' : '')).
 def icon = file('packaging/ModSyncinator.ico')
 def appVersion = project.version.toString()
 
+// The app's jars and the publisher's, so server owners get the publisher with the app.
+// Both use the same core, Gson and picocli versions, so the copies are the same files.
+def jpackageInput = tasks.register('jpackageInput', Sync) {
+    dependsOn 'installDist', ':publisher:installDist'
+    from layout.buildDirectory.dir('install/modsyncinator/lib')
+    from rootProject.file('publisher/build/install/modsyncinator-publisher/lib')
+    into layout.buildDirectory.dir('jpackage/input')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 tasks.register('appImage', Exec) {
     description = 'Builds a runnable app folder with a bundled Java runtime.'
     group = 'distribution'
-    dependsOn 'installDist'
-    def libs = layout.buildDirectory.dir('install/modsyncinator/lib')
+    dependsOn jpackageInput
+    def libs = layout.buildDirectory.dir('jpackage/input')
     def cliProperties = layout.buildDirectory.file('jpackage/cli-launcher.properties').get().asFile
+    def publisherProperties =
+            layout.buildDirectory.file('jpackage/publisher-launcher.properties').get().asFile
     inputs.dir(libs)
     inputs.file(icon)
+    inputs.file('publisher-launcher.properties')
     outputs.dir(appImageDir)
     executable = jpackage.get()
     args '--type', 'app-image',
@@ -52,7 +65,9 @@ tasks.register('appImage', Exec) {
             // jdk.crypto.ec is needed for https to most sites.
             '--add-modules', 'java.base,java.net.http,java.desktop,java.logging,jdk.crypto.ec,jdk.unsupported',
             '--jlink-options', '--strip-debug --no-header-files --no-man-pages',
-            '--dest', appImageDir.get().asFile.path
+            '--dest', appImageDir.get().asFile.path,
+            // The publisher, named as in the README's commands.
+            '--add-launcher', "modsyncinator-publisher=${publisherProperties.path}"
     if (windows) {
         args '--icon', icon.path
         // The main program has no console; this second one is for the command line.
@@ -61,13 +76,17 @@ tasks.register('appImage', Exec) {
     }
     def target = appImageDir.get().asFile
     def cliTemplate = file('cli-launcher.properties')
+    def publisherTemplate = file('publisher-launcher.properties')
+    def iconLine = windows ? '\nicon=' + icon.path.replace('\\', '/') : ''
     doFirst {
         // jpackage refuses to overwrite its own earlier output.
         target.deleteDir()
-        // The second program gets the same icon; the path can't be written in the file itself.
+        // The other programs get the same icon; the path can't be written in the files.
         cliProperties.parentFile.mkdirs()
-        cliProperties.text = cliTemplate.text.trim() + '\nicon=' +
-                icon.path.replace('\\', '/') + '\n'
+        cliProperties.text = cliTemplate.text.trim() + iconLine + '\n'
+        // The jar's name has the version in it, so it is added here too.
+        publisherProperties.text = publisherTemplate.text.trim() +
+                "\nmain-jar=publisher-${appVersion}.jar" + iconLine + '\n'
     }
 }
 

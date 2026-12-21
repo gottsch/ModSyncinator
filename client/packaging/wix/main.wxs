@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  jpackage's own main.wxs (JDK 21), with one addition marked "ModSyncinator": it
-  registers modsyncinator:// pack links for the user who installs the app, and
-  Windows Installer removes them again on uninstall. If jpackage's template changes
+  jpackage's own main.wxs (JDK 21), with additions marked "ModSyncinator": they
+  register modsyncinator:// pack links and put the app on PATH for the user who
+  installs it, and Windows Installer removes both again on uninstall. If jpackage's template changes
   in a later JDK, copy the new one and add the marked parts again.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
@@ -84,6 +84,7 @@
       <ComponentGroupRef Id="FileAssociations"/>
       <!-- ModSyncinator -->
       <ComponentRef Id="ModSyncinatorPackLinks"/>
+      <ComponentRef Id="ModSyncinatorPath"/>
     </Feature>
 
     <!-- ModSyncinator: what opens a pack page's "Open in ModSyncinator" button. -->
@@ -101,6 +102,17 @@
                            Value="&quot;[INSTALLDIR]ModSyncinator.exe&quot; &quot;%1&quot;"/>
           </RegistryKey>
         </RegistryKey>
+      </Component>
+    </DirectoryRef>
+
+    <!-- ModSyncinator: puts the install folder on the user's PATH, so
+         modsyncinator-publisher runs from any terminal. Removed on uninstall. -->
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="ModSyncinatorPath" Guid="{5B0F4C3E-8A1D-4E6B-9C27-3F4A6D8E1B52}">
+        <RegistryValue Root="HKCU" Key="Software\gottsch\ModSyncinator" Name="OnPath"
+                       Type="integer" Value="1" KeyPath="yes"/>
+        <Environment Id="ModSyncinatorPathEntry" Name="PATH" Value="[INSTALLDIR]"
+                     Part="last" Action="set" System="no" Permanent="no"/>
       </Component>
     </DirectoryRef>
 
