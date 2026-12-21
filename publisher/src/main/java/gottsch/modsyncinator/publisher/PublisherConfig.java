@@ -23,6 +23,7 @@ import java.util.Map;
  *
  * @param overrides corrections, keyed by a file name pattern such as "jei-*.jar"
  * @param extraFiles files that aren't mods, such as configs
+ * @param page settings for the pack page, or null for the usual ones
  *
  * @author Mark Gottschling on 12/19/2026
  */
@@ -36,7 +37,8 @@ public record PublisherConfig(
         Policy policy,
         Artwork artwork,
         Map<String, Override> overrides,
-        List<ExtraFile> extraFiles) {
+        List<ExtraFile> extraFiles,
+        Page page) {
 
     /**
      * Images for the window, as paths relative to pack.json. Either may be left out.
@@ -45,6 +47,16 @@ public record PublisherConfig(
      * @param icon square image
      */
     public record Artwork(String banner, String icon) {}
+
+    /**
+     * @param download where players get ModSyncinator, if not its usual download page
+     * @param write false to leave the pack page out
+     */
+    public record Page(String download, Boolean write) {
+        public boolean isWritten() {
+            return write == null || write;
+        }
+    }
 
     /**
      * Any part may be left out.
@@ -83,7 +95,7 @@ public record PublisherConfig(
                 new Loader("forge", "47.4.10"),
                 List.of(new Server("My Server", "play.example.com")),
                 new Policy(PlayerMods.OPEN, List.of(), List.of()),
-                null, overrides, List.of());
+                null, overrides, List.of(), null);
     }
 
     /** The first override whose pattern matches, or null. */

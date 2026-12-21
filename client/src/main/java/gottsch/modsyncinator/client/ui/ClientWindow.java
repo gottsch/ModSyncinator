@@ -31,8 +31,11 @@ import java.util.Map;
 public final class ClientWindow extends Application {
     /** JavaFX creates the window itself, so this is the only way to hand it something. */
     private static PackService startWith;
+    private static String startLink;
 
     private final PackService service = startWith;
+    /** A pack link to show when the window opens, or null. */
+    private String packLink = startLink;
     private final Background background = new Background("pack-work", false);
     /** Separate, so a slow image can't hold up a sync. */
     private final Background artwork = new Background("artwork", true);
@@ -46,7 +49,17 @@ public final class ClientWindow extends Application {
 
     /** Shows the window and returns once it is closed and its work is done. */
     public static void open(PackService service) {
+        open(service, null);
+    }
+
+    /**
+     * Shows the window and returns once it is closed and its work is done.
+     *
+     * @param packLink a pack link to open the window on, or null
+     */
+    public static void open(PackService service, String packLink) {
         startWith = service;
+        startLink = packLink;
         launch(ClientWindow.class);
     }
 
@@ -78,7 +91,18 @@ public final class ClientWindow extends Application {
         stage.setMinHeight(540);
         stage.setScene(scene);
         stage.show();
-        refresh(null, false);
+        if (packLink != null) {
+            String link = packLink;
+            packLink = null;
+            selected = null;
+            show(new AddPackView(this, link));
+            background.run(service::installed, found -> {
+                packs = found;
+                listPacks();
+            }, problem -> System.err.println("Couldn't list the installed packs: " + problem));
+        } else {
+            refresh(null, false);
+        }
     }
 
     @Override

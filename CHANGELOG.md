@@ -15,4 +15,12 @@
 - Server check that compares the pack with the mods on a server, over SFTP or from a
   folder, without changing anything.
 - Adding the pack's servers to the multiplayer list.
+- Pack page: `build` writes an `index.html` beside the manifest, with the pack's details,
+  its mods and an "Open in ModSyncinator" button. It never replaces a page the owner made.
+- Pack links (`modsyncinator://add?pack=...`), accepted in the window, by `install` and at
+  startup. ModSyncinator still asks before it installs anything.
 - `gradlew :client:appImage`, which bundles the client with its own Java runtime.
+
+### Fixed
+
+- A server that couldn't be reached showed "null" instead of an explanation.

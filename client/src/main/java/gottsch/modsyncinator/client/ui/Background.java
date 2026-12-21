@@ -39,7 +39,8 @@ final class Background {
             } catch (NoSuchFileException e) {
                 Platform.runLater(() -> failed.accept("File not found: " + e.getMessage()));
             } catch (IOException e) {
-                Platform.runLater(() -> failed.accept(e.getMessage()));
+                Platform.runLater(() -> failed.accept(e.getMessage() != null
+                        ? e.getMessage() : "Something went wrong: " + e));
             } catch (Exception e) {
                 e.printStackTrace();
                 Platform.runLater(() -> failed.accept("Something went wrong: " + e));

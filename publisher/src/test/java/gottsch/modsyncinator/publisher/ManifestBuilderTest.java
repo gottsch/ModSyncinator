@@ -202,7 +202,7 @@ class ManifestBuilderTest {
     private static PublisherConfig config(Map<String, PublisherConfig.Override> overrides,
                                           List<PublisherConfig.ExtraFile> extraFiles) {
         return new PublisherConfig("pack", "Pack", "1", "1.20.1", new Loader("forge", "47.4.10"),
-                List.of(), null, artwork, overrides, extraFiles);
+                List.of(), null, artwork, overrides, extraFiles, null);
     }
 
     private static PackFile file(Result result, String name) {

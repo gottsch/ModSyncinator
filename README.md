@@ -33,7 +33,8 @@ the command line.
 
        modsyncinator-publisher build --mods path/to/mods
 
-3. Host `manifest.json` on any https address, such as GitHub Pages.
+3. Host `manifest.json` and `index.html` together on any https address, such as
+   GitHub Pages, and send players the page's address.
 
 Useful options for `build`:
 
@@ -52,6 +53,26 @@ The build fails if a jar has no known download. Add an entry for it under
 A mod in the server's folder counts as needed by both sides, unless Modrinth lists it
 as server only. An override can also correct `side` (`client`, `server`, `both`) or set
 `required` to `false`.
+
+### Pack page
+
+`build` also writes `index.html`, a page for players with the pack's details, its mods
+and two buttons: one to download ModSyncinator, and one that opens the pack in it.
+The page finds the manifest beside itself, so it works on any https address. It
+doesn't load anything from other sites.
+
+The publisher never replaces an `index.html` it didn't write. Settings in `pack.json`:
+
+    "page": {
+      "download": "https://example.com/where-to-get-modsyncinator",
+      "write": true
+    }
+
+- `download`: where players get ModSyncinator, if not its usual download page
+- `write`: `false` to leave the page out
+
+The button opens a `modsyncinator://add?pack=...` link. Players who don't have
+ModSyncinator installed yet can copy the pack link from the page instead.
 
 ### Server check
 

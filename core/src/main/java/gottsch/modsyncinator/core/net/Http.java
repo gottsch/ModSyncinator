@@ -109,6 +109,10 @@ public class Http {
     private HttpResponse<InputStream> send(HttpRequest request) throws IOException {
         try {
             return client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        } catch (java.net.ConnectException | java.net.http.HttpTimeoutException e) {
+            // Java leaves the message out of a refused connection, so players saw "null".
+            throw new IOException("Couldn't reach " + request.uri().getHost()
+                    + ". Check your internet connection, or try again later.", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted", e);

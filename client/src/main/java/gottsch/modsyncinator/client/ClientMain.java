@@ -14,6 +14,7 @@ import gottsch.modsyncinator.core.net.FileManifestSource;
 import gottsch.modsyncinator.core.net.Http;
 import gottsch.modsyncinator.core.net.HttpsManifestSource;
 import gottsch.modsyncinator.core.net.ManifestSource;
+import gottsch.modsyncinator.core.net.PackLink;
 import gottsch.modsyncinator.core.sync.InstanceState;
 import gottsch.modsyncinator.core.sync.SourceFetcher;
 import gottsch.modsyncinator.core.sync.SyncEngine;
@@ -66,12 +67,25 @@ public final class ClientMain implements Callable<Integer> {
     /** Without a command, this opens the window. */
     @Override
     public Integer call() {
-        ClientWindow.open(new PackService(new CurseForgeAdapter(curseForgeDir),
-                new PrismAdapter(prismDir), downloads));
+        openWindow(null);
         return OK;
     }
 
+    /** @param packLink a pack link to show first, or null */
+    private void openWindow(String packLink) {
+        ClientWindow.open(new PackService(new CurseForgeAdapter(curseForgeDir),
+                new PrismAdapter(prismDir), downloads), packLink);
+    }
+
+    /**
+     * A pack link on its own, as the system passes it when a pack page's button is clicked,
+     * opens the window on that pack. Anything else is a command line.
+     */
     public static void main(String[] args) {
+        if (args.length == 1 && PackLink.isPackLink(args[0])) {
+            new ClientMain().openWindow(args[0]);
+            System.exit(OK);
+        }
         System.exit(commandLine().execute(args));
     }
 
@@ -84,7 +98,8 @@ public final class ClientMain implements Callable<Integer> {
                         return FAILED;
                     }
                     if (e instanceof IOException) {
-                        command.getErr().println("Error: " + e.getMessage());
+                        command.getErr().println("Error: " + (e.getMessage() != null
+                                ? e.getMessage() : e.getClass().getSimpleName()));
                         return FAILED;
                     }
                     throw e;
@@ -96,7 +111,7 @@ public final class ClientMain implements Callable<Integer> {
      */
     @Command(name = "install", description = "Installs a pack into CurseForge or Prism Launcher.")
     static final class Install implements Callable<Integer> {
-        @Parameters(description = "The pack's https address, or a manifest file to try out.")
+        @Parameters(description = "The pack link or https address, or a manifest file to try out.")
         private String pack;
 
         @Option(names = "--launcher",
@@ -123,8 +138,15 @@ public final class ClientMain implements Callable<Integer> {
             boolean useCurseForge = choose(curseForge.isInstalled(), prism.isInstalled());
             String launcherName = useCurseForge ? curseForge.name() : prism.name();
             Http http = new Http();
-            ManifestSource source = pack.contains("://")
-                    ? new HttpsManifestSource(pack, http) : new FileManifestSource(Path.of(pack));
+            String address;
+            try {
+                address = PackLink.address(pack);
+            } catch (IllegalArgumentException e) {
+                throw new IOException(e.getMessage(), e);
+            }
+            ManifestSource source = address.contains("://")
+                    ? new HttpsManifestSource(address, http)
+                    : new FileManifestSource(Path.of(address));
             PackManifest manifest = source.read();
             if (!yes && !confirm(manifest, source.address(), launcherName)) {
                 System.out.println("Nothing was installed.");

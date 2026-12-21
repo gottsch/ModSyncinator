@@ -140,7 +140,34 @@ public final class PublisherMain {
             }
             Files.writeString(out, ManifestIO.write(result.manifest()));
             System.out.println("Wrote " + out + " with " + files.size() + " files.");
+            writePage(config, result.manifest(), folder);
             return 0;
+        }
+
+        /** Writes index.html beside the manifest, unless the owner has a page of their own. */
+        private void writePage(PublisherConfig config, PackManifest manifest, Path folder)
+                throws IOException {
+            PublisherConfig.Page settings = config.page();
+            if (settings != null && !settings.isWritten()) {
+                return;
+            }
+            Path page = folder.resolve("index.html");
+            if (Files.exists(page) && !PackPage.isOurs(Files.readString(page))) {
+                System.out.println("Left " + page + " alone, because the publisher didn't "
+                        + "write it. Set \"page\": {\"write\": false} in pack.json to stop "
+                        + "this note.");
+                return;
+            }
+            String html;
+            try {
+                html = PackPage.render(manifest, out.getFileName().toString(),
+                        settings == null ? null : settings.download());
+            } catch (IllegalArgumentException e) {
+                throw new IOException("The pack page in " + configFile + ": " + e.getMessage(), e);
+            }
+            Files.writeString(page, html);
+            System.out.println("Wrote the pack page " + page + ". Publish it beside the "
+                    + "manifest and send players its address.");
         }
 
     }

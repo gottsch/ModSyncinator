@@ -7,6 +7,7 @@ import gottsch.modsyncinator.client.launcher.PackInstance;
 import gottsch.modsyncinator.core.manifest.PackManifest;
 import gottsch.modsyncinator.core.manifest.PackManifest.Side;
 import gottsch.modsyncinator.core.net.ManifestSource;
+import gottsch.modsyncinator.core.net.PackLink;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -43,11 +44,16 @@ final class AddPackView implements View {
     private record Found(PackManifest manifest, String address, List<PackInstance> installed) {}
 
     AddPackView(ClientWindow window) {
+        this(window, null);
+    }
+
+    /** @param packLink a link to check right away, as when a pack page opened the app */
+    AddPackView(ClientWindow window, String packLink) {
         this.window = window;
         page.getStyleClass().add("page");
         root.setFitToWidth(true);
         root.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        askForLink();
+        askForLink(packLink);
     }
 
     @Override
@@ -64,8 +70,12 @@ final class AddPackView implements View {
     }
 
     private void askForLink() {
+        askForLink(null);
+    }
+
+    private void askForLink(String start) {
         problem.setText("");
-        TextField link = new TextField();
+        TextField link = new TextField(start == null ? "" : start);
         link.setPromptText("https://example.com/manifest.json");
         link.setAccessibleText("Pack link");
         HBox.setHgrow(link, Priority.ALWAYS);
@@ -88,9 +98,18 @@ final class AddPackView implements View {
         page.getChildren().setAll(Ui.label("Add a pack", "page-title"),
                 Ui.wrapped("Paste the pack link you got from your server.", "muted"),
                 line(link, next), problem);
+        if (start != null) {
+            look.run();
+        }
     }
 
-    private Found find(String address) throws IOException {
+    private Found find(String link) throws IOException {
+        String address;
+        try {
+            address = PackLink.address(link);
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e.getMessage(), e);
+        }
         ManifestSource source = window.service().source(address);
         return new Found(source.read(), source.address(), window.service().installed());
     }
