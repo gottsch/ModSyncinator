@@ -14,6 +14,7 @@ import java.net.URISyntaxException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 
 /**
  * The web page players open from the server's invite: what the pack is, and a button that
@@ -76,7 +77,7 @@ public final class PackPage {
         // Banner with the pack's name across its lower left, like the app's pack page.
         ArtworkImage banner = pack.artwork() == null ? null : pack.artwork().banner();
         html.append("<header class=\"banner\">");
-        html.append(banner == null ? HILLS : "<img class=\"art\" alt=\"\" src=\""
+        html.append(banner == null ? landscape(pack.id()) : "<img class=\"art\" alt=\"\" src=\""
                 + escape(banner.file()) + "\">");
         html.append("<div class=\"heading\">");
         if (icon != null) {
@@ -269,15 +270,35 @@ public final class PackPage {
                 """;
     }
 
-    /** Drawn in the app's colors when the pack has no banner of its own. */
-    private static final String HILLS = """
-            <svg class="art" viewBox="0 0 1200 280" preserveAspectRatio="xMidYMid slice" \
-            aria-hidden="true"><rect width="1200" height="280" fill="#085041"/>\
-            <circle cx="930" cy="92" r="46" fill="#fac775"/>\
-            <path d="M0 190 C150 120 260 150 380 130 S620 90 760 140 S1020 110 1200 150 V280 H0Z" \
-            fill="#0f6e56"/>\
-            <path d="M0 230 C180 180 320 215 470 195 S760 170 900 205 S1100 185 1200 200 V280 H0Z" \
-            fill="#04342c"/></svg>""";
+    /**
+     * A blocky landscape for a pack without a banner of its own. The colors, sizes and random
+     * numbers are those of the app's Banner, so a pack has the same hills in both; change them
+     * together. The sun is drawn apart so a narrow page trims the hills and not the sun.
+     */
+    private static String landscape(String packId) {
+        int seed = packId.hashCode();
+        return "<svg class=\"art\" viewBox=\"0 0 640 170\" preserveAspectRatio=\"xMinYMax slice\" "
+                + "shape-rendering=\"crispEdges\" aria-hidden=\"true\">"
+                + "<path d=\"" + hills(new Random(seed), 4, 8) + "\" fill=\"#0f6e56\"/>"
+                + "<path d=\"" + hills(new Random(seed + 1L), 2, 5) + "\" fill=\"#04342c\"/></svg>"
+                + "<svg class=\"art\" viewBox=\"0 0 640 170\" preserveAspectRatio=\"xMaxYMin slice\" "
+                + "shape-rendering=\"crispEdges\" aria-hidden=\"true\">"
+                + "<rect x=\"500\" y=\"28\" width=\"36\" height=\"36\" fill=\"#fac775\"/></svg>";
+    }
+
+    private static String hills(Random random, int lowest, int highest) {
+        int block = 12;
+        StringBuilder path = new StringBuilder("M0 170");
+        int height = (lowest + highest) / 2;
+        int x = 0;
+        while (x < 640) {
+            int columns = 2 + random.nextInt(4);
+            height = Math.clamp(height + random.nextInt(5) - 2, lowest, highest);
+            x += columns * block;
+            path.append('V').append(170 - height * block).append('H').append(x);
+        }
+        return path.append("V170Z").toString();
+    }
 
     private static final String STYLE = """
             :root { color-scheme: dark; }

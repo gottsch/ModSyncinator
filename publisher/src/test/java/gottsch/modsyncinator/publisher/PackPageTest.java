@@ -32,6 +32,7 @@ class PackPageTest {
         assertTrue(html.contains("play.example.com"));
         assertTrue(html.contains(PackPage.DEFAULT_DOWNLOAD));
         assertTrue(html.contains("<svg"), "draws the hills without a banner");
+        assertFalse(html.contains("<circle"), "the landscape is blocky, like the app's");
     }
 
     @Test

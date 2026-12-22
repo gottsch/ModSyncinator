@@ -9,6 +9,11 @@
 - The README explains how the publisher decides which mods are for players, the server or
   both, and how to correct it.
 
+### Changed
+
+- A pack page without its own banner shows the same blocky landscape as the app, instead of
+  smooth hills.
+
 ### Fixed
 
 - If a pack was imported into CurseForge more than once, adding it opens the newest

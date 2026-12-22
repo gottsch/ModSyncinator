@@ -13,6 +13,7 @@ import java.util.Random;
 
 /**
  * The pack's own banner, or a blocky landscape drawn from its id if it has none.
+ * The publisher's PackPage draws the same landscape, so change them together.
  *
  * @author Mark Gottschling on 12/19/2026
  */
