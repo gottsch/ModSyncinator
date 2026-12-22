@@ -171,6 +171,11 @@ public final class PackService {
                 .filter(pack -> pack.gameDir().equals(gameDir.get())).findFirst();
     }
 
+    /** True if CurseForge already has a profile with the pack's name. */
+    public boolean isNameTakenInCurseForge(PackManifest manifest) throws IOException {
+        return curseForge.hasProfileNamed(manifest.name());
+    }
+
     /** @return the pack for the player to import */
     public Path writeCurseForgePack(PackManifest manifest, String address) throws IOException {
         Files.createDirectories(downloads);

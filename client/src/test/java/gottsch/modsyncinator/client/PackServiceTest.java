@@ -126,6 +126,40 @@ class PackServiceTest {
     }
 
     @Test
+    void findsTheNewestOfSeveralImports() throws IOException {
+        String address = publish("1", file("a.jar"));
+        PackManifest manifest = service.source(address).read();
+        profile("My Pack", "My Pack", "2026-12-20T03:01:55.719521Z", address);
+        profile("My Pack (1)", "My Pack", "2026-12-22T12:55:16.9109152Z", address);
+        profile("My Pack (2)", "My Pack", "not a date", address);
+        assertEquals("My Pack (1)",
+                service.findInCurseForge(manifest, address).orElseThrow().name());
+    }
+
+    @Test
+    void noticesAProfileWithThePacksName() throws IOException {
+        PackManifest manifest = service.source(publish("1", file("a.jar"))).read();
+        profile("Other", "Other", null, null);
+        Path broken = Files.createDirectories(curseForge.resolve("Instances/Broken"));
+        Files.writeString(broken.resolve("minecraftinstance.json"), "{");
+        assertFalse(service.isNameTakenInCurseForge(manifest));
+        profile("Renamed later", "my pack", null, null);
+        assertTrue(service.isNameTakenInCurseForge(manifest));
+    }
+
+    /** A CurseForge profile, which is only ours if it has an address. */
+    private void profile(String folder, String name, String installDate, String address)
+            throws IOException {
+        Path game = Files.createDirectories(curseForge.resolve("Instances").resolve(folder));
+        Files.writeString(game.resolve("minecraftinstance.json"), "{\"name\": \"" + name + "\""
+                + (installDate == null ? "" : ", \"installDate\": \"" + installDate + "\"") + "}");
+        if (address != null) {
+            Files.writeString(game.resolve("modsyncinator.json"),
+                    "{\"packId\": \"pack\", \"address\": \"" + address + "\"}");
+        }
+    }
+
+    @Test
     void artworkDoesNotGetInTheWayOfSyncing() throws IOException {
         Files.createDirectories(prism);
         Path icon = Files.writeString(temp.resolve("icon.png"), "icon");

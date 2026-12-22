@@ -202,6 +202,11 @@ public final class ClientMain implements Callable<Integer> {
                 Path zip = PackService.curseForgePack(manifest, downloads);
                 CurseForgeAdapter.writePack(manifest, address, zip);
                 System.out.println("Created " + zip);
+                if (curseForge.hasProfileNamed(manifest.name())) {
+                    System.out.println("CurseForge already has a profile named \""
+                            + manifest.name() + "\". Rename that one first, so you can tell "
+                            + "them apart.");
+                }
                 System.out.println("1. In CurseForge, import that file as a new Minecraft profile.");
                 System.out.println("2. Wait until it has downloaded all "
                         + CurseForgeAdapter.filesForApp(manifest).size() + " mods.");

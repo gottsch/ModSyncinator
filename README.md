@@ -59,8 +59,9 @@ so it picks up the new `PATH`, and run `modsyncinator-publisher`.
    record of mods installed through its own mod browser; a jar copied in by hand is looked
    up on Modrinth, and needs an override if it isn't there. Leave
    `minecraft` and `loader` out of `pack.json` to take them from the profile; if they're
-   there, they have to match it. Mods only the server should run need a `"side": "server"`
-   override.
+   there, they have to match it. Check which
+   mods go to players and which to the server: see
+   [Client and server mods](#client-and-server-mods).
 
    To build from a server's mods folder instead, use `--mods path/to/mods`, with
    `--curseforge-instance` for the CurseForge pages.
@@ -82,9 +83,42 @@ The build fails if a jar has no known download. Add an entry for it under
 - `page`: its CurseForge file page
 - `skip`: `true` to leave it out
 
-A mod in the server's folder counts as needed by both sides, unless Modrinth lists it
-as server only. An override can also correct `side` (`client`, `server`, `both`) or set
-`required` to `false`.
+An override can also set `side` (see below), or set `required` to `false`.
+
+### Client and server mods
+
+Every mod in the manifest has a `side`:
+
+- `both`: players and the server need it. This is most mods.
+- `client`: only players need it, such as shaders, minimaps and performance mods for
+  the game's graphics. Leave these off the server.
+- `server`: only the server needs it. ModSyncinator never installs these for players, so
+  the app shows fewer files than the manifest has.
+
+The publisher picks the side itself, using the first of these that applies:
+
+1. `side` in the mod's override in `pack.json`.
+2. `client`, if the mod is in the `--client-mods` folder, or if the profile you build from
+   marks it as client only. For a CurseForge profile, that means the file is tagged
+   Client and not Server.
+3. `server`, if Modrinth lists the mod as server only.
+4. `both`.
+
+Authors' tags can be missing or wrong, so check the result. Look for `"side"` in
+`manifest.json`, and correct any mistakes under `overrides` in `pack.json`, then build
+again:
+
+    "overrides": {
+      "SomeMinimap-*.jar": { "side": "client" },
+      "SomePregenerator-*.jar": { "side": "server" }
+    }
+
+If you aren't sure, leave a mod as `both`. A mod wrongly marked `server` is missing for
+players, who may not be able to join. A mod wrongly marked `client` is reported by
+`check` as one the server shouldn't have.
+
+To test it, install the pack from its own link and join with that profile. The profile
+you built the pack from also has the server's mods, so joining with it proves less.
 
 ### Pack page
 

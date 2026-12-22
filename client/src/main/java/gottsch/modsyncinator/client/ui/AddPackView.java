@@ -25,6 +25,7 @@ import javafx.util.Duration;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,6 +43,9 @@ final class AddPackView implements View {
     private Timeline poll;
 
     private record Found(PackManifest manifest, String address, List<PackInstance> installed) {}
+
+    /** @param nameTaken true if CurseForge already has a profile with the pack's name */
+    private record Import(Path zip, boolean nameTaken) {}
 
     AddPackView(ClientWindow window) {
         this(window, null);
@@ -111,7 +115,15 @@ final class AddPackView implements View {
             throw new IOException(e.getMessage(), e);
         }
         ManifestSource source = window.service().source(address);
-        return new Found(source.read(), source.address(), window.service().installed());
+        PackManifest manifest = source.read();
+        List<PackInstance> installed = new ArrayList<>();
+        if (window.service().launchers().contains(LauncherType.CURSEFORGE)) {
+            // First, so the newest import is the one that opens.
+            window.service().findInCurseForge(manifest, source.address())
+                    .ifPresent(installed::add);
+        }
+        installed.addAll(window.service().installed());
+        return new Found(manifest, source.address(), installed);
     }
 
     private void confirm(Found found) {
@@ -173,8 +185,10 @@ final class AddPackView implements View {
                     pack -> window.refresh(pack, true), message -> failed(install, message));
         } else {
             window.background().run(
-                    () -> window.service().writeCurseForgePack(found.manifest(), found.address()),
-                    zip -> showImportSteps(found, zip), message -> failed(install, message));
+                    () -> new Import(
+                            window.service().writeCurseForgePack(found.manifest(), found.address()),
+                            window.service().isNameTakenInCurseForge(found.manifest())),
+                    pack -> showImportSteps(found, pack), message -> failed(install, message));
         }
     }
 
@@ -183,10 +197,11 @@ final class AddPackView implements View {
         problem.setText(message);
     }
 
-    private void showImportSteps(Found found, Path zip) {
+    private void showImportSteps(Found found, Import pack) {
         if (closed) {
             return;
         }
+        Path zip = pack.zip();
         int mods = CurseForgeAdapter.filesForApp(found.manifest()).size();
         page.getChildren().setAll(Ui.label("Import it into CurseForge", "page-title"),
                 Ui.wrapped("Only the CurseForge app can download its mods, so it has to import "
@@ -199,12 +214,19 @@ final class AddPackView implements View {
                         Ui.button("Show the file", "secondary",
                                 () -> window.showFolder(zip.getParent()))),
                 problem);
+        if (pack.nameTaken()) {
+            VBox warning = new VBox(Ui.wrapped("CurseForge already has a profile named \""
+                    + found.manifest().name() + "\". Rename that one in CurseForge before you "
+                    + "import, so you can tell them apart."));
+            warning.getStyleClass().add("notice");
+            page.getChildren().add(2, warning);
+        }
         poll = new Timeline(new KeyFrame(Duration.seconds(2), event -> window.background().run(
                 () -> window.service().findInCurseForge(found.manifest(), found.address()),
-                pack -> {
-                    if (!closed && pack.isPresent()) {
+                imported -> {
+                    if (!closed && imported.isPresent()) {
                         poll.stop();
-                        window.refresh(pack.get(), true);
+                        window.refresh(imported.get(), true);
                     }
                 }, problem::setText)));
         poll.setCycleCount(Animation.INDEFINITE);

@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- When CurseForge already has a profile with the pack's name, the import steps say so and
+  suggest renaming it first.
+- The README explains how the publisher decides which mods are for players, the server or
+  both, and how to correct it.
+
+### Fixed
+
+- If a pack was imported into CurseForge more than once, adding it opens the newest
+  profile instead of the first one by folder name.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

@@ -14,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.DateTimeException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,7 +38,8 @@ public final class CurseForgeAdapter {
     private final Path dataDir;
 
     /** The parts of the app's instance record we need. */
-    private record Instance(String gameVersion, ModLoader baseModLoader) {}
+    private record Instance(String name, String gameVersion, ModLoader baseModLoader,
+                            String installDate) {}
 
     private record ModLoader(String name) {}
 
@@ -60,21 +63,80 @@ public final class CurseForgeAdapter {
         return Files.isDirectory(dataDir.resolve("Instances"));
     }
 
-    /** Finds the instance the player imported from our pack. It is also the game folder. */
+    /**
+     * Finds the instance the player imported from our pack. It is also the game folder.
+     * If they imported the pack more than once, this is the newest one.
+     */
     public Optional<Path> findInstance(PackManifest manifest, String address) throws IOException {
-        return packs().stream()
-                .filter(pack -> manifest.id().equals(pack.packId()) && address.equals(pack.address()))
-                .map(PackInstance::gameDir).findFirst();
+        Path newest = null;
+        Instant newestDate = null;
+        for (PackInstance pack : packs()) {
+            if (!manifest.id().equals(pack.packId()) || !address.equals(pack.address())) {
+                continue;
+            }
+            Instant date = installDate(pack.gameDir());
+            if (newest == null || date.isAfter(newestDate)) {
+                newest = pack.gameDir();
+                newestDate = date;
+            }
+        }
+        return Optional.ofNullable(newest);
+    }
+
+    /** True if the app already has a profile with this name, whoever made it. */
+    public boolean hasProfileNamed(String name) throws IOException {
+        for (Path folder : folders()) {
+            Instance instance = readable(folder);
+            if (instance != null && (name.equalsIgnoreCase(instance.name())
+                    || name.equalsIgnoreCase(folder.getFileName().toString()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @return when the app made the instance, or the earliest time if it doesn't say */
+    private static Instant installDate(Path gameDir) {
+        Instance instance = readable(gameDir);
+        try {
+            return instance == null || instance.installDate() == null
+                    ? Instant.MIN : Instant.parse(instance.installDate());
+        } catch (DateTimeException e) {
+            return Instant.MIN;
+        }
+    }
+
+    /** @return null if the folder has no record, or one that can't be read */
+    private static Instance readable(Path gameDir) {
+        try {
+            return Files.exists(gameDir.resolve(RECORD)) ? read(gameDir) : null;
+        } catch (IOException e) {
+            // One broken profile shouldn't stop the others from working.
+            return null;
+        }
+    }
+
+    private static Instance read(Path gameDir) throws IOException {
+        Path file = gameDir.resolve(RECORD);
+        try {
+            String json = Files.readString(file);
+            return ManifestIO.GSON.fromJson(
+                    json.startsWith("\uFEFF") ? json.substring(1) : json, Instance.class);
+        } catch (JsonParseException e) {
+            throw new IOException("Couldn't read " + file, e);
+        }
+    }
+
+    private List<Path> folders() throws IOException {
+        try (Stream<Path> list = Files.list(dataDir.resolve("Instances"))) {
+            return list.filter(Files::isDirectory).sorted().toList();
+        }
     }
 
     /** Every instance that was imported from one of our packs. */
     public List<PackInstance> packs() throws IOException {
         List<PackInstance> packs = new ArrayList<>();
-        List<Path> folders;
-        try (Stream<Path> list = Files.list(dataDir.resolve("Instances"))) {
-            folders = list.filter(Files::isDirectory).sorted().toList();
-        }
-        for (Path folder : folders) {
+        for (Path folder : folders()) {
             PackMarker marker = owns(folder) ? PackMarker.read(folder) : null;
             if (marker != null && marker.address() != null) {
                 packs.add(new PackInstance(LauncherType.CURSEFORGE, folder.getFileName().toString(),
@@ -174,15 +236,7 @@ public final class CurseForgeAdapter {
      */
     public static boolean needsVersionChange(Path gameDir, PackManifest manifest)
             throws IOException {
-        Path file = gameDir.resolve(RECORD);
-        Instance instance;
-        try {
-            String json = Files.readString(file);
-            instance = ManifestIO.GSON.fromJson(
-                    json.startsWith("\uFEFF") ? json.substring(1) : json, Instance.class);
-        } catch (JsonParseException e) {
-            throw new IOException("Couldn't read " + file, e);
-        }
+        Instance instance = read(gameDir);
         if (instance == null || instance.baseModLoader() == null
                 || instance.baseModLoader().name() == null) {
             return true;
